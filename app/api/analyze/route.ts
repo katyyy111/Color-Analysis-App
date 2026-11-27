@@ -1,15 +1,22 @@
 import { GoogleGenerativeAI, SchemaType } from '@google/generative-ai';
 import { NextResponse } from 'next/server';
-import { ColorResult, ScoreVector } from '@/types/quiz';
+import { ColorResult } from '@/types/quiz';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
 export async function POST(req: Request) {
   try {
-    const { quizAnswers, calculatedVector, colorSamples, imageBase64 } = await req.json();
+    const body = await req.json();
 
+    const {
+      quizAnswers,
+      calculatedVector,
+      seasonalRankings,
+      colorSamples,
+      frontFacingImageBase64,
+    } = body;
     const model = genAI.getGenerativeModel({
-      model: 'gemini-1.5-flash',
+      model: 'gemini-3.5-flash-lite',
       generationConfig: {
         responseMimeType: 'application/json',
         responseSchema: {
@@ -28,21 +35,22 @@ export async function POST(req: Request) {
               },
               required: ['temperature', 'value', 'chroma'],
             },
-            seasonalRankings: {
-              type: SchemaType.ARRAY,
-              items: {
-                type: SchemaType.OBJECT,
-                properties: {
-                  season: { type: SchemaType.STRING },
-                  count: { type: SchemaType.NUMBER },
-                },
-                required: ['season', 'count'],
-              },
-            },
-            diagnosticExplanations: {
+            topSeasons: {
               type: SchemaType.ARRAY,
               items: { type: SchemaType.STRING },
             },
+            explanation: {
+              type: SchemaType.STRING,
+            },
+            suggestions: {
+              type: SchemaType.OBJECT,
+              properties: {
+                clothes: { type: SchemaType.STRING },
+                hair: { type: SchemaType.STRING },
+                makeup: { type: SchemaType.STRING },
+              },
+              required: ['clothes', 'hair', 'makeup'],
+            }
           },
           required: [
             'season',
@@ -50,40 +58,70 @@ export async function POST(req: Request) {
             'primaryAttribute',
             'secondaryAttribute',
             'vectorScores',
-            'seasonalRankings',
-            'diagnosticExplanations',
+            'topSeasons',
+            'explanation',
+            'suggestions'
           ],
         },
       },
     });
 
     const prompt = `
-Jesteś systemem eksperckim analizy kolorystycznej. Przeanalizuj poniższe dane i zwróć diagnozę.
+You are an expert 12-season personal color analyst. Your job is to determine the user's exact color season by combining three sources of evidence:
+1. Their front-facing portrait photo (attached).
+2. Their extracted HEX color samples from 5 photo steps.
+3. Their quiz answers, calculated score vector, and preliminary seasonal rankings.
 
-1. MATEMATYCZNY WEKTOR Z QUIZU (skala: temperature, value, chroma):
-${JSON.stringify(calculatedVector)}
+### VALID 12 SEASONS (Choose ONLY from this list)
+- Spring: Light Spring, Warm Spring, Bright Spring
+- Summer: Light Summer, Cool Summer, Soft Summer
+- Autumn: Warm Autumn, Deep Autumn, Soft Autumn
+- Winter: Cool Winter, Deep Winter, Bright Winter
 
-2. POBRANE PRÓBKI HEX Z CANVAS:
-- Policzek: ${colorSamples.skinCheek}
-- Czoło: ${colorSamples.skinForehead}
-- Tęczówka: ${colorSamples.eyeIris}
-- Włosy: ${colorSamples.hairRoot}
-- Usta: ${colorSamples.lipFlush}
+### VALID ATTRIBUTES (For primaryAttribute and secondaryAttribute)
+Choose ONLY from: "Light", "Deep", "Warm", "Cool", "Bright", "Soft".
 
-3. ODPOWIEDZI Z QUIZU:
-${JSON.stringify(quizAnswers)}
+### SCORING AXIS DEFINITIONS
+- temperature: positive (+) = Warm, negative (-) = Cool
+- value: positive (+) = Light, negative (-) = Deep
+- chroma: positive (+) = Bright/Clear, negative (-) = Soft/Muted
 
-ZADANIE:
-- Przeanalizuj dołączone zdjęcie twarzy i zweryfikuj czy odcienie HEX oraz punkty z quizu odpowiadają temu, co widać na zdjęciu.
-- Skoryguj wartości vectorScores (temperature, value, chroma) jeśli zdjęcie i kody HEX wskazują na inny podton niż wynika z samego quizu.
-- Przygotuj ranking 3 najbardziej prawdopodobnych typów urody (seasonalRankings) i podaj liczbę punktów dopasowania (count).
-- Dodaj wyczerpujące wyjaśnienia diagnostyczne (diagnosticExplanations).
+### INPUT DATA
+
+1. PRELIMINARY QUIZ VECTOR SCORES:
+${JSON.stringify(calculatedVector, null, 2)}
+
+2. PRELIMINARY SEASONAL RANKINGS (based on quiz affinities):
+${JSON.stringify(seasonalRankings, null, 2)}
+
+3. QUIZ ANSWERS (question index -> selected option ID):
+${JSON.stringify(quizAnswers, null, 2)}
+
+4. EXTRACTED HEX COLOR SAMPLES BY PHOTO STEP:
+(Step 0: Full Face Portrait including background_neutral for white-balance reference; Step 1: Iris Macro Detail; Step 2: Inner Wrist & Veins; Step 3: Lips, Jawline, Neck & Freckles; Step 4: Hair Roots & Scalp)
+${JSON.stringify(colorSamples, null, 2)}
+
+### ANALYSIS INSTRUCTIONS
+1. White-Balance Check: Look at the "background_neutral" HEX sample (if present) and the attached front-facing photo to judge if the room lighting adds a warm (yellow) or cool (blue) cast. Mentally compensate for lighting bias when evaluating skin HEX values.
+2. Visual Verification: Inspect the attached front-facing photo to evaluate natural contrast between skin, eyes, and hair, skin undertone, and overall clarity vs. softness.
+3. Cross-Check & Calibrate: Compare the visual evidence and HEX samples against the quiz vector and rankings. Adjust the final "vectorScores" (temperature, value, chroma) if the photo and HEX samples reveal traits the user misjudged in the quiz.
+4. Select the Final Result:
+   - "season": The single best-matching season from the 12 valid seasons.
+   - "confidenceScore": A clear percentage string (e.g., "88%") reflecting how strongly the photo, HEX samples, and quiz agree.
+   - "primaryAttribute": The most dominant trait of the user's coloring.
+   - "secondaryAttribute": The second most important trait that narrows down their exact season.
+   - "vectorScores": Your final calibrated numbers for temperature, value, and chroma (rounded to 2 decimal places).
+   - "topSeasons": An array of the top 3 matching seasons in order of likelihood, starting with the chosen "season".
+   - "explanation": One cohesive, easy-to-read paragraph explaining why this season fits, referencing specific observations from their photo, HEX samples (like skin, eyes, veins, or hair), and quiz answers.
+   - "suggestions": Practical, specific color recommendations for "clothes", "hair", and "makeup" tailored to their season (include specific flattering shade names and a brief tip on what to avoid).
+
+Return ONLY valid JSON matching the required response schema.
 `;
 
     // Przygotowanie obrazu ze stymulacją Base64
     const imagePart = {
       inlineData: {
-        data: imageBase64.split(',')[1] || imageBase64,
+        data: frontFacingImageBase64.split(',')[1] || frontFacingImageBase64,
         mimeType: 'image/jpeg',
       },
     };
@@ -95,7 +133,7 @@ ZADANIE:
     return NextResponse.json(colorResult);
 
   } catch (error) {
-    console.error('Błąd podczas przetwarzania API:', error);
-    return NextResponse.json({ error: 'Nie udało się przetworzyć analizy.' }, { status: 500 });
+    console.error('Error when parsing API analysis:', error);
+    return NextResponse.json({ error: 'An error occurred during the analysis.' }, { status: 500 });
   }
 }

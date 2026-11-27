@@ -1,3 +1,4 @@
+'use client'
 import Link from 'next/link'
 import { RotateCcw, Shirt, Scissors, Brush, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -6,25 +7,26 @@ import {
   SeasonalRankingChart,
   VectorScoreChart
 } from '@/components/results/result-metrics'
-import { ScoreVector, ColorResult } from '@/types/quiz'
+import { ColorResult } from '@/types/quiz'
+import { useColorAnalysis } from '@/hooks/useAIColorAnalysis'
 
-const result: ColorResult = {
-  season: 'Soft Summer',
-  confidenceScore: '88%',
-  primaryAttribute: 'Soft (chroma)',
-  secondaryAttribute: 'Cool (temperature)',
-  vectorScores: { temperature: -11.5, value: 3.0, chroma: -10.5 },
-  topSeasons: ['Soft Summer', 'Cool Summer', 'Light Summer'],
-  explanation:
-    'Low melanin density and cool/pale undertones lead to quick burning and minimal tanning capability.',
-  suggestions: {
-    clothes:
-      'Reach for dusty, muted tones — slate blue, soft mauve, sage and cool taupe. Keep contrast gentle and avoid stark black or bright saturated shades.',
-    hair: 'Ashy, cool-toned colors flatter you most — think cool brunette, soft mushroom blonde or a smoky pastel. Steer clear of warm golden or copper tones.',
-    makeup:
-      'Rosy, muted blushes and soft berry or mauve lips harmonize with your cool undertone. Choose matte, blended finishes over high-shimmer or orange-based shades.',
-  },
-}
+  const emptyResult: ColorResult = {
+    season: 'Soft Summer',
+    confidenceScore: '88%',
+    primaryAttribute: 'Soft (chroma)',
+    secondaryAttribute: 'Cool (temperature)',
+    vectorScores: { temperature: -11.5, value: 3.0, chroma: -10.5 },
+    topSeasons: ['Soft Summer', 'Cool Summer', 'Light Summer'],
+    explanation:
+      'Low melanin density and cool/pale undertones lead to quick burning and minimal tanning capability.',
+    suggestions: {
+      clothes:
+        'Reach for dusty, muted tones — slate blue, soft mauve, sage and cool taupe. Keep contrast gentle and avoid stark black or bright saturated shades.',
+      hair: 'Ashy, cool-toned colors flatter you most — think cool brunette, soft mushroom blonde or a smoky pastel. Steer clear of warm golden or copper tones.',
+      makeup:
+        'Rosy, muted blushes and soft berry or mauve lips harmonize with your cool undertone. Choose matte, blended finishes over high-shimmer or orange-based shades.',
+    },
+  }
 
 const suggestionItems = [
   { key: 'clothes', label: 'Clothing', icon: Shirt },
@@ -35,6 +37,9 @@ const suggestionItems = [
 const palette = ['#a7b1c4', '#c6b2c8', '#b3c7c2', '#d8c3ce', '#8b93a6', '#9fb0b3']
 
 export default function ResultsPage() {
+  const { data } = useColorAnalysis()
+  const result = data as ColorResult | undefined ?? emptyResult
+
   return (
     <main className="relative min-h-screen overflow-hidden">
       {/* soft decorative glows */}
