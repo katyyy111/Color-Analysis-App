@@ -1,49 +1,67 @@
-'use client'
-import Link from 'next/link'
-import { RotateCcw, Shirt, Scissors, Brush, Sparkles } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { SectionCard } from '@/components/results/result-section-card'
+"use client";
+import Link from "next/link";
+import { RotateCcw, Shirt, Scissors, Brush, Sparkles } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { SectionCard } from "@/components/results/result-section-card";
 import {
   SeasonalRankingChart,
-  VectorScoreChart
-} from '@/components/results/result-metrics'
-import { ColorResult } from '@/types/quiz'
-import { useColorAnalysis } from '@/hooks/useAIColorAnalysis'
-import { useEffect } from 'react'
+  VectorScoreChart,
+} from "@/components/results/result-metrics";
+import { ColorResult } from "@/types/quiz";
+import { useColorAnalysis } from "@/hooks/useAIColorAnalysis";
+import { useEffect } from "react";
 
-  const emptyResult: ColorResult = {
-    season: 'Soft Summer',
-    confidenceScore: '88%',
-    primaryAttribute: 'Soft (chroma)',
-    secondaryAttribute: 'Cool (temperature)',
-    vectorScores: { temperature: -11.5, value: 3.0, chroma: -10.5 },
-    topSeasons: ['Soft Summer', 'Cool Summer', 'Light Summer'],
-    explanation:
-      'Low melanin density and cool/pale undertones lead to quick burning and minimal tanning capability.',
-    suggestions: {
-      clothes:
-        'Reach for dusty, muted tones — slate blue, soft mauve, sage and cool taupe. Keep contrast gentle and avoid stark black or bright saturated shades.',
-      hair: 'Ashy, cool-toned colors flatter you most — think cool brunette, soft mushroom blonde or a smoky pastel. Steer clear of warm golden or copper tones.',
-      makeup:
-        'Rosy, muted blushes and soft berry or mauve lips harmonize with your cool undertone. Choose matte, blended finishes over high-shimmer or orange-based shades.',
+const emptyResult: ColorResult = {
+  season: "Soft Summer",
+  palette: ["#a7b1c4", "#c6b2c8", "#b3c7c2", "#d8c3ce", "#8b93a6", "#9fb0b3"],
+  confidenceScore: "88%",
+  primaryAttribute: "Soft (chroma)",
+  secondaryAttribute: "Cool (temperature)",
+  vectorScores: { temperature: -11.5, value: 3.0, chroma: -10.5 },
+  topSeasons: ["Soft Summer", "Cool Summer", "Light Summer"],
+  explanation:
+    "Low melanin density and cool/pale undertones lead to quick burning and minimal tanning capability.",
+  suggestions: {
+    clothes: {
+      description:
+        "Reach for dusty, muted tones — slate blue, soft mauve, sage and cool taupe. Keep contrast gentle and avoid stark black or bright saturated shades.",
+      colors: ["#8797B0", "#B58EA5", "#9EAD9D"],
     },
-  }
+    hair: {
+      description:
+        "Ashy, cool-toned colors flatter you most — think cool brunette, soft mushroom blonde or a smoky pastel. Steer clear of warm golden or copper tones.",
+      colors: ["#554B50", "#796A70", "#A5979C"],
+    },
+    makeup: {
+      description:
+        "Rosy, muted blushes and soft berry or mauve lips harmonize with your cool undertone. Choose matte, blended finishes over high-shimmer or orange-based shades.",
+      colors: ["#C58D9B", "#A9677C", "#927D9D"],
+    },
+  },
+};
 
 const suggestionItems = [
-  { key: 'clothes', label: 'Clothing', icon: Shirt },
-  { key: 'hair', label: 'Hair', icon: Scissors },
-  { key: 'makeup', label: 'Makeup', icon: Brush },
-] as const
-
-const palette = ['#a7b1c4', '#c6b2c8', '#b3c7c2', '#d8c3ce', '#8b93a6', '#9fb0b3']
+  { key: "clothes", label: "Clothing", icon: Shirt },
+  { key: "hair", label: "Hair", icon: Scissors },
+  { key: "makeup", label: "Makeup", icon: Brush },
+] as const;
 
 export default function ResultsPage() {
-  const { testAnalyze, data } = useColorAnalysis()
-  useEffect(() => {
-    testAnalyze() // run the test analysis on component mount
-  }, [])
+const { testAnalyze, data, error } = useColorAnalysis();
 
-  const result = data as ColorResult | undefined ?? emptyResult
+useEffect(() => {
+  void testAnalyze();
+}, []);
+
+useEffect(() => {
+  if (error) console.error("Analysis failed:", error);
+}, [error]);
+
+useEffect(() => {
+  console.log("Analysis data:", data);
+}, [data]);
+
+  const result = (data as ColorResult | undefined) ?? emptyResult;
 
   return (
     <main className="relative min-h-screen overflow-hidden">
@@ -78,7 +96,7 @@ export default function ResultsPage() {
 
           {/* palette */}
           <ul className="mt-8 flex items-center gap-2 sm:gap-3">
-            {palette.map((color) => (
+            {result.palette.map((color) => (
               <li
                 key={color}
                 className="size-11 rounded-full shadow-sm ring-1 ring-border sm:size-14"
@@ -148,8 +166,28 @@ export default function ResultsPage() {
                       {label}
                     </h3>
                     <p className="mt-1 text-pretty text-sm leading-relaxed text-muted-foreground">
-                      {result.suggestions[key]}
+                      {result.suggestions[key].description}
                     </p>
+                    <ul
+                      aria-label={`${label} suggested colors`}
+                      className="mt-4 flex flex-wrap gap-3"
+                    >
+                      {result.suggestions[key].colors.map((color, index) => (
+                        <li
+                          key={`${color}-${index}`}
+                          className="flex items-center gap-2 rounded-full border border-border/70 bg-background/70 py-1.5 pl-1.5 pr-3"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="size-7 rounded-full ring-1 ring-black/10"
+                            style={{ backgroundColor: color }}
+                          />
+                          <span className="font-mono text-xs uppercase tracking-wide text-muted-foreground">
+                            {color}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
                 </li>
               ))}
@@ -172,5 +210,5 @@ export default function ResultsPage() {
         </div>
       </div>
     </main>
-  )
+  );
 }

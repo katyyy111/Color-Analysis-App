@@ -32,7 +32,6 @@ export function useColorAnalysis() {
   const testAnalyze = async () => {
     // load payload from a local JSON file for testing purposes
     const payload = await fetch('/test-data.json').then((res) => res.text());
-    console.log(payload);
     await analyze(JSON.parse(payload));
   }
 

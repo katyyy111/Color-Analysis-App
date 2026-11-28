@@ -1,8 +1,8 @@
-import { GoogleGenerativeAI, SchemaType } from '@google/generative-ai';
-import { NextResponse } from 'next/server';
-import { ColorResult } from '@/types/quiz';
+import { GoogleGenerativeAI, SchemaType } from "@google/generative-ai";
+import { NextResponse } from "next/server";
+import { ColorResult } from "@/types/quiz";
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
 
 export async function POST(req: Request) {
   try {
@@ -16,13 +16,14 @@ export async function POST(req: Request) {
       frontFacingImageBase64,
     } = body;
     const model = genAI.getGenerativeModel({
-      model: 'gemini-3.5-flash-lite',
+      model: "gemini-3.5-flash-lite",
       generationConfig: {
-        responseMimeType: 'application/json',
+        responseMimeType: "application/json",
         responseSchema: {
           type: SchemaType.OBJECT,
           properties: {
             season: { type: SchemaType.STRING },
+            palette: {type: SchemaType.ARRAY, items: { type: SchemaType.STRING }},
             confidenceScore: { type: SchemaType.STRING },
             primaryAttribute: { type: SchemaType.STRING },
             secondaryAttribute: { type: SchemaType.STRING },
@@ -33,7 +34,7 @@ export async function POST(req: Request) {
                 value: { type: SchemaType.NUMBER },
                 chroma: { type: SchemaType.NUMBER },
               },
-              required: ['temperature', 'value', 'chroma'],
+              required: ["temperature", "value", "chroma"],
             },
             topSeasons: {
               type: SchemaType.ARRAY,
@@ -45,22 +46,53 @@ export async function POST(req: Request) {
             suggestions: {
               type: SchemaType.OBJECT,
               properties: {
-                clothes: { type: SchemaType.STRING },
-                hair: { type: SchemaType.STRING },
-                makeup: { type: SchemaType.STRING },
+                clothes: {
+                  type: SchemaType.OBJECT,
+                  properties: {
+                    description: { type: SchemaType.STRING },
+                    colors: {
+                      type: SchemaType.ARRAY,
+                      items: { type: SchemaType.STRING },
+                    },
+                  },
+                  required: ["description", "colors"],
+                },
+                hair: {
+                  type: SchemaType.OBJECT,
+                  properties: {
+                    description: { type: SchemaType.STRING },
+                    colors: {
+                      type: SchemaType.ARRAY,
+                      items: { type: SchemaType.STRING },
+                    },
+                  },
+                  required: ["description", "colors"],
+                },
+                makeup: {
+                  type: SchemaType.OBJECT,
+                  properties: {
+                    description: { type: SchemaType.STRING },
+                    colors: {
+                      type: SchemaType.ARRAY,
+                      items: { type: SchemaType.STRING },
+                    },
+                  },
+                  required: ["description", "colors"],
+                },
               },
-              required: ['clothes', 'hair', 'makeup'],
-            }
+              required: ["clothes", "hair", "makeup"],
+            },
           },
           required: [
-            'season',
-            'confidenceScore',
-            'primaryAttribute',
-            'secondaryAttribute',
-            'vectorScores',
-            'topSeasons',
-            'explanation',
-            'suggestions'
+            "season",
+            "palette",
+            "confidenceScore",
+            "primaryAttribute",
+            "secondaryAttribute",
+            "vectorScores",
+            "topSeasons",
+            "explanation",
+            "suggestions",
           ],
         },
       },
@@ -107,22 +139,21 @@ ${JSON.stringify(colorSamples, null, 2)}
 3. Cross-Check & Calibrate: Compare the visual evidence and HEX samples against the quiz vector and rankings. Adjust the final "vectorScores" (temperature, value, chroma) if the photo and HEX samples reveal traits the user misjudged in the quiz.
 4. Select the Final Result:
    - "season": The single best-matching season from the 12 valid seasons.
+   - "palette": An array of 6 HEX color strings that best would fit the user's season, best recommended for clothing, hair, and makeup.
    - "confidenceScore": A clear percentage string (e.g., "88%") reflecting how strongly the photo, HEX samples, and quiz agree.
    - "primaryAttribute": The most dominant trait of the user's coloring.
    - "secondaryAttribute": The second most important trait that narrows down their exact season.
    - "vectorScores": Your final calibrated numbers for temperature, value, and chroma (rounded to 2 decimal places).
    - "topSeasons": An array of the top 3 matching seasons in order of likelihood, starting with the chosen "season".
    - "explanation": One cohesive, easy-to-read paragraph explaining why this season fits, referencing specific observations from their photo, HEX samples (like skin, eyes, veins, or hair), and quiz answers.
-   - "suggestions": Practical, specific color recommendations for "clothes", "hair", and "makeup" tailored to their season (include specific flattering shade names and a brief tip on what to avoid).
-
+   - "suggestions": Practical, specific color recommendations for "clothes", "hair", and "makeup" tailored to their season (include a brief description and 3 HEX color suggestions for each category).
 Return ONLY valid JSON matching the required response schema.
 `;
 
-    // Przygotowanie obrazu ze stymulacją Base64
     const imagePart = {
       inlineData: {
-        data: frontFacingImageBase64.split(',')[1] || frontFacingImageBase64,
-        mimeType: 'image/jpeg',
+        data: frontFacingImageBase64.split(",")[1] || frontFacingImageBase64,
+        mimeType: "image/jpeg",
       },
     };
 
@@ -131,9 +162,11 @@ Return ONLY valid JSON matching the required response schema.
 
     const colorResult: ColorResult = JSON.parse(responseText);
     return NextResponse.json(colorResult);
-
   } catch (error) {
-    console.error('Error when parsing API analysis:', error);
-    return NextResponse.json({ error: 'An error occurred during the analysis.' }, { status: 500 });
+    console.error("Error when parsing API analysis:", error);
+    return NextResponse.json(
+      { error: "An error occurred during the analysis." },
+      { status: 500 },
+    );
   }
 }

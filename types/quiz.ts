@@ -53,11 +53,16 @@ export interface AnalysisInput {
 
 export interface ColorResult {
   season: string
+  palette: string[]
   confidenceScore: string
   primaryAttribute: string
   secondaryAttribute: string
   vectorScores: ScoreVector
   topSeasons: string[]
   explanation: string
-  suggestions: Record<'clothes' | 'hair' | 'makeup', string>
+  suggestions: {
+    clothes: { description: string; colors: string[] }
+    hair: { description: string; colors: string[] }
+    makeup: { description: string; colors: string[] }
+  }
 }
