@@ -9,6 +9,7 @@ import {
 } from '@/components/results/result-metrics'
 import { ColorResult } from '@/types/quiz'
 import { useColorAnalysis } from '@/hooks/useAIColorAnalysis'
+import { useEffect } from 'react'
 
   const emptyResult: ColorResult = {
     season: 'Soft Summer',
@@ -37,7 +38,11 @@ const suggestionItems = [
 const palette = ['#a7b1c4', '#c6b2c8', '#b3c7c2', '#d8c3ce', '#8b93a6', '#9fb0b3']
 
 export default function ResultsPage() {
-  const { data } = useColorAnalysis()
+  const { testAnalyze, data } = useColorAnalysis()
+  useEffect(() => {
+    testAnalyze() // run the test analysis on component mount
+  }, [])
+
   const result = data as ColorResult | undefined ?? emptyResult
 
   return (
