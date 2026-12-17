@@ -1,18 +1,43 @@
-'use client'
+"use client";
+import Link from "next/link";
+import { RotateCcw, Shirt, Scissors, Brush, Sparkles } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { SectionCard } from "@/components/results/result-section-card";
+import {
+  SeasonalRankingChart,
+  VectorScoreChart,
+} from "@/components/results/result-metrics";
+import { ColorResult } from "@/types/quiz";
+import { useColorAnalysis } from "@/hooks/useAIColorAnalysis";
+import { useEffect } from "react";
 
-import Link from 'next/link'
-import { RotateCcw, Sparkles } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { SeasonalRankingChart, VectorScoreChart } from '@/components/quiz/result-metrics'
-import { SectionCard } from '@/components/quiz/result-section-card'
-import { calculateColorAnalysis, parseQuizSelections } from '@/lib/result-calculations'
-
+const suggestionItems = [
+  { key: "clothes", label: "Clothing", icon: Shirt },
+  { key: "hair", label: "Hair", icon: Scissors },
+  { key: "makeup", label: "Makeup", icon: Brush },
+] as const;
 
 export default function ResultsPage() {
-  const storedAnswers = sessionStorage.getItem('quiz-selection')
-  const answers = storedAnswers ? JSON.parse(storedAnswers) : null
-  const parsedAnswers = parseQuizSelections(answers ? answers : null)
-  const result = parsedAnswers ? calculateColorAnalysis(parsedAnswers) : null
+  const { testAnalyze, data, error } = useColorAnalysis();
+
+  useEffect(() => {
+    testAnalyze();
+    console.log(data);
+  }, []);
+
+  useEffect(() => {
+    if (error) console.error("Analysis failed:", error);
+  }, [error]);
+
+  useEffect(() => {
+    console.log("Analysis data:", data);
+  }, [data]);
+
+  if (!data) {
+    return <main>Loading analysis…</main>;
+  }
+
+  const result = data as ColorResult;
 
   return (
     <main className="relative min-h-screen overflow-hidden">
@@ -42,12 +67,12 @@ export default function ResultsPage() {
             Your color season
           </span>
           <h1 className="mt-6 text-balance font-serif text-5xl font-semibold leading-tight tracking-tight text-foreground sm:text-6xl">
-            {result?.season}
+            {result.season}
           </h1>
 
           {/* palette */}
-          {/* <ul className="mt-8 flex items-center gap-2 sm:gap-3">
-            {palette.map((color) => (
+          <ul className="mt-8 flex items-center gap-2 sm:gap-3">
+            {result.palette.map((color) => (
               <li
                 key={color}
                 className="size-11 rounded-full shadow-sm ring-1 ring-border sm:size-14"
@@ -55,7 +80,7 @@ export default function ResultsPage() {
                 aria-label={`Palette color ${color}`}
               />
             ))}
-          </ul> */}
+          </ul>
 
           {/* key attributes */}
           <dl className="mt-10 grid w-full grid-cols-1 gap-3 sm:grid-cols-3">
@@ -64,7 +89,7 @@ export default function ResultsPage() {
                 Confidence
               </dt>
               <dd className="mt-2 font-serif text-3xl font-semibold text-primary">
-                {result?.confidenceScore}
+                {result.confidenceScore}
               </dd>
             </div>
             <div className="rounded-2xl border border-border bg-card/70 p-5 backdrop-blur">
@@ -72,7 +97,7 @@ export default function ResultsPage() {
                 Primary
               </dt>
               <dd className="mt-2 font-serif text-lg font-semibold text-foreground">
-                {result?.primaryAttribute}
+                {result.primaryAttribute}
               </dd>
             </div>
             <div className="rounded-2xl border border-border bg-card/70 p-5 backdrop-blur">
@@ -80,7 +105,7 @@ export default function ResultsPage() {
                 Secondary
               </dt>
               <dd className="mt-2 font-serif text-lg font-semibold text-foreground">
-                {result?.secondaryAttribute}
+                {result.secondaryAttribute}
               </dd>
             </div>
           </dl>
@@ -89,23 +114,57 @@ export default function ResultsPage() {
         {/* detail sections */}
         <div className="mt-10 flex flex-col gap-4">
           <SectionCard title="Color dimensions">
-            <VectorScoreChart scores={result?.vectorScores ?? ({ temperature: 0, value: 0, chroma: 0 })} />
+            <VectorScoreChart scores={result.vectorScores} />
           </SectionCard>
 
           <SectionCard title="Closest season matches">
-            <SeasonalRankingChart rankings={result?.seasonalRankings ?? []} />
+            <SeasonalRankingChart rankings={result.topSeasons} />
           </SectionCard>
 
           <SectionCard title="Why this season">
+            <p className="text-pretty text-base leading-relaxed text-muted-foreground">
+              {result.explanation}
+            </p>
+          </SectionCard>
+
+          <SectionCard title="Styling suggestions">
             <ul className="flex flex-col gap-4">
-              {result?.diagnosticExplanations.map((explanation, index) => (
-                <li key={index} className="flex gap-4">
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 font-mono text-xs font-semibold text-primary">
-                    {index + 1}
+              {suggestionItems.map(({ key, label, icon: Icon }) => (
+                <li
+                  key={key}
+                  className="flex gap-4 rounded-2xl border border-border bg-card/60 p-5"
+                >
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <Icon className="size-5" />
                   </span>
-                  <p className="text-pretty text-sm leading-relaxed text-muted-foreground">
-                    {explanation}
-                  </p>
+                  <div>
+                    <h3 className="font-serif text-base font-semibold text-foreground">
+                      {label}
+                    </h3>
+                    <p className="mt-1 text-pretty text-sm leading-relaxed text-muted-foreground">
+                      {result.suggestions[key].description}
+                    </p>
+                    <ul
+                      aria-label={`${label} suggested colors`}
+                      className="mt-4 flex flex-wrap gap-3"
+                    >
+                      {result.suggestions[key].colors.map((color, index) => (
+                        <li
+                          key={`${color}-${index}`}
+                          className="flex items-center gap-2 rounded-full border border-border/70 bg-background/70 py-1.5 pl-1.5 pr-3"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="size-7 rounded-full ring-1 ring-black/10"
+                            style={{ backgroundColor: color }}
+                          />
+                          <span className="font-mono text-xs uppercase tracking-wide text-muted-foreground">
+                            {color}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -127,5 +186,5 @@ export default function ResultsPage() {
         </div>
       </div>
     </main>
-  )
+  );
 }
